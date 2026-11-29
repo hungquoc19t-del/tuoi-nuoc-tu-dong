@@ -628,4 +628,633 @@
       }
     }
 
-    function updateButtonStates
+    function updateButtonStates() {
+      document.querySelectorAll('.controls-bar .btn').forEach(b => {
+        if (b.id !== 'btnPause') b.classList.remove('active');
+      });
+      if (mode === 'auto') document.getElementById('btnAuto').classList.add('active');
+      if (mode === 'empty_tank') document.getElementById('btnEmpty').classList.add('active');
+      if (mode === 'error') document.getElementById('btnErr').classList.add('active');
+    }
+
+    function togglePause() {
+      isPaused = !isPaused;
+      const btn = document.getElementById('btnPause');
+      if (isPaused) {
+        btn.classList.add('active');
+        btn.textContent = '▶ Tiếp tục';
+      } else {
+        btn.classList.remove('active');
+        btn.textContent = '⏸ Tạm dừng';
+      }
+    }
+
+    function setMode(newMode) {
+      mode = newMode;
+      if (isPaused) togglePause();
+
+      if (mode === 'auto') {
+        if (tankLevel < 0.25) tankLevel = 0.80;
+        if (moisture < lowThresh) pumpOn = true;
+        else if (moisture >= highThresh) pumpOn = false;
+      } else if (mode === 'empty_tank') {
+        moisture = Math.max(15, lowThresh - 10);
+        slider.value = moisture;
+        pumpOn = false;
+      } else if (mode === 'error') {
+        pumpOn = false;
+      }
+      updateButtonStates();
+    }
+
+    function setPreset(type) {
+      mode = 'manual';
+      if (isPaused) togglePause();
+      if (tankLevel < 0.25) tankLevel = 0.80;
+
+      if (type === 'dry') {
+        moisture = Math.max(10, lowThresh - 12);
+        pumpOn = true;
+      } else if (type === 'hyst') {
+        moisture = Math.round((lowThresh + highThresh) / 2);
+      } else if (type === 'wet') {
+        moisture = Math.min(92, highThresh + 15);
+        pumpOn = false;
+      }
+
+      slider.value = moisture;
+      updateButtonStates();
+      if (type === 'dry') document.getElementById('btnDry').classList.add('active');
+      if (type === 'hyst') document.getElementById('btnHyst').classList.add('active');
+      if (type === 'wet') document.getElementById('btnWet').classList.add('active');
+    }
+
+    slider.addEventListener('input', (e) => {
+      if (mode === 'error') mode = 'manual';
+      moisture = parseFloat(e.target.value);
+      if (mode !== 'empty_tank') {
+        mode = 'manual';
+        if (moisture < lowThresh) pumpOn = true;
+        else if (moisture >= highThresh) pumpOn = false;
+      }
+      updateButtonStates();
+    });
+
+    function getSoilColor(m) {
+      const t = Math.max(0, Math.min(1, m / 100));
+      const r = Math.round(168 - t * 92);
+      const g = Math.round(126 - t * 74);
+      const b = Math.round(82 - t * 50);
+      return `rgb(${r}, ${g}, ${b})`;
+    }
+
+    function updateTelemetryUI() {
+      const valMoistureEl = document.getElementById('valMoisture');
+      const valAdcEl = document.getElementById('valAdc');
+      const barEl = document.getElementById('moistureBar');
+      const relayEl = document.getElementById('relayText');
+      const pumpTextEl = document.getElementById('pumpText');
+      const pumpSubEl = document.getElementById('pumpSub');
+      const captionEl = document.getElementById('statusCaption');
+
+      const ledRed = document.getElementById('ledRed');
+      const ledYellow = document.getElementById('ledYellow');
+      const ledGreen = document.getElementById('ledGreen');
+      const ledRedW = document.getElementById('ledRedWrap');
+      const ledYellowW = document.getElementById('ledYellowWrap');
+      const ledGreenW = document.getElementById('ledGreenWrap');
+
+      [ledRed, ledYellow, ledGreen].forEach(el => el.classList.remove('on'));
+      [ledRedW, ledYellowW, ledGreenW].forEach(el => el.classList.remove('active-text'));
+
+      if (mode === 'error') {
+        valMoistureEl.textContent = 'LỖI ĐO';
+        valAdcEl.innerHTML = '0 <span style="font-size:14px;font-weight:600;color:#5A6577;">ADC (0.00 V)</span>';
+        barEl.style.width = '0%';
+        ledRed.classList.add('on');
+        ledRedW.classList.add('active-text');
+        relayEl.textContent = 'Tiếp điểm Relay: NGẮT AN TOÀN (NO)';
+        pumpTextEl.textContent = 'NGẮT BƠM KHẨN CẤP (SAFE OFF)';
+        pumpTextEl.className = 'pump-status pump-err';
+        pumpSubEl.textContent = 'Mất tín hiệu chân A0 — khóa bơm chống tràn.';
+        captionEl.textContent = 'Cảnh báo: Tuột dây cảm biến A0, hệ thống tự ngắt bơm!';
+        return;
+      }
+
+      valMoistureEl.textContent = moisture.toFixed(1) + ' %';
+      const adc = Math.round(1023 - (moisture / 100) * 720);
+      const volt = ((adc / 1023) * 5).toFixed(2);
+      valAdcEl.innerHTML = `${adc} <span style="font-size:14px;font-weight:600;color:#5A6577;">ADC (${volt} V)</span>`;
+
+      barEl.style.width = moisture + '%';
+      if (moisture < lowThresh) {
+        barEl.style.backgroundColor = '#EF4444';
+        ledRed.classList.add('on');
+        ledRedW.classList.add('active-text');
+      } else if (moisture < highThresh) {
+        barEl.style.backgroundColor = '#F59E0B';
+        ledYellow.classList.add('on');
+        ledYellowW.classList.add('active-text');
+      } else {
+        barEl.style.backgroundColor = '#2D8A68';
+        ledGreen.classList.add('on');
+        ledGreenW.classList.add('active-text');
+      }
+
+      if (mode === 'empty_tank') {
+        relayEl.textContent = 'Tiếp điểm Relay: NGẮT BẢO VỆ (NO)';
+        pumpTextEl.textContent = 'KHÓA BƠM CHỐNG CHÁY (CẠN BÌNH)';
+        pumpTextEl.className = 'pump-status pump-err';
+        pumpSubEl.textContent = 'Phao báo hết nước — ngăn máy bơm chạy khô.';
+        captionEl.textContent = 'Bình chứa cạn nước: Khóa bơm bảo vệ động cơ!';
+        return;
+      }
+
+      if (pumpOn) {
+        relayEl.textContent = 'Tiếp điểm Relay: ĐÓNG (COM nối NO)';
+        pumpTextEl.textContent = 'ĐANG BƠM NƯỚC (ON)';
+        pumpTextEl.className = 'pump-status pump-on';
+        pumpSubEl.textContent = `Bơm nước cho tới khi đạt ngưỡng ${highThresh}%.`;
+        captionEl.textContent = moisture < lowThresh
+          ? `Đất khô (<${lowThresh}%): Kích Relay bật máy bơm.`
+          : `Đang tưới bù ẩm (${lowThresh}%–${highThresh}%): Bơm tiếp tới ${highThresh}%.`;
+      } else {
+        relayEl.textContent = 'Tiếp điểm Relay: MỞ (Ngắt nguồn bơm)';
+        pumpTextEl.textContent = 'NGỪNG BƠM (OFF)';
+        pumpTextEl.className = 'pump-status pump-off';
+        pumpSubEl.textContent = 'Đất đủ ẩm, hệ thống ở trạng thái giám sát.';
+        captionEl.textContent = moisture >= highThresh
+          ? `Đất đủ ẩm (≥${highThresh}%): Relay ngắt, dừng máy bơm.`
+          : `Vùng trễ (${lowThresh}%–${highThresh}%): Giữ tắt chống nhấp nháy.`;
+      }
+    }
+
+    function drawRoundedRect(x, y, w, h, r, fill, stroke) {
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, r);
+      if (fill) {
+        ctx.fillStyle = fill;
+        ctx.fill();
+      }
+      if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+    }
+
+    // Vẽ đồ thị biến thiên độ ẩm Hysteresis ở góc trên bên phải Canvas
+    function drawHysteresisChart(W) {
+      const cw = Math.min(220, W * 0.29);
+      const ch = 98;
+      const cx = W - cw - 16;
+      const cy = 14;
+
+      drawRoundedRect(cx, cy, cw, ch, 8, 'rgba(15, 31, 48, 0.92)', '#334155');
+
+      ctx.fillStyle = '#94A3B8';
+      ctx.font = '700 9.5px "Be Vietnam Pro"';
+      ctx.fillText('ĐỒ THỊ HYSTERESIS THỜI GIAN THỰC', cx + 10, cy + 15);
+
+      const gx = cx + 10;
+      const gy = cy + 23;
+      const gw = cw - 34;
+      const gh = ch - 33;
+
+      const yHigh = gy + gh * (1 - highThresh / 100);
+      const yLow = gy + gh * (1 - lowThresh / 100);
+
+      // Vùng trễ tô mờ ở giữa
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.10)';
+      ctx.fillRect(gx, yHigh, gw, yLow - yHigh);
+
+      // Đường ngưỡng tắt (High)
+      ctx.strokeStyle = '#34D399';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(gx, yHigh);
+      ctx.lineTo(gx + gw, yHigh);
+      ctx.stroke();
+
+      // Đường ngưỡng bật (Low)
+      ctx.strokeStyle = '#EF4444';
+      ctx.beginPath();
+      ctx.moveTo(gx, yLow);
+      ctx.lineTo(gx + gw, yLow);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Nhãn % bên phải đồ thị
+      ctx.font = '600 8.5px "Be Vietnam Pro"';
+      ctx.fillStyle = '#34D399';
+      ctx.fillText(highThresh + '%', gx + gw + 3, yHigh + 3);
+      ctx.fillStyle = '#EF4444';
+      ctx.fillText(lowThresh + '%', gx + gw + 3, yLow + 3);
+
+      // Đường cong độ ẩm lịch sử
+      if (history.length > 1) {
+        ctx.strokeStyle = '#38BDF8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        history.forEach((val, idx) => {
+          const px = gx + (idx / (MAX_HISTORY - 1)) * gw;
+          const py = gy + gh * (1 - Math.max(0, Math.min(100, val)) / 100);
+          if (idx === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.stroke();
+
+        // Chấm tròn tại giá trị hiện tại
+        const lastVal = history[history.length - 1];
+        const lastX = gx + gw;
+        const lastY = gy + gh * (1 - Math.max(0, Math.min(100, lastVal)) / 100);
+        ctx.beginPath();
+        ctx.arc(lastX, lastY, 3.2, 0, Math.PI * 2);
+        ctx.fillStyle = '#F8FAFC';
+        ctx.fill();
+      }
+    }
+
+    function animate() {
+      const W = canvas.parentElement.getBoundingClientRect().width;
+      const H = canvas.parentElement.getBoundingClientRect().height;
+
+      if (!isPaused) {
+        wavePhase += 0.06;
+        sig1 = (sig1 + 0.022) % 1;
+        sig2 = (sig2 + 0.028) % 1;
+
+        if (mode === 'error') {
+          pumpOn = false;
+        } else if (mode === 'empty_tank') {
+          pumpOn = false;
+          tankLevel += (0.06 - tankLevel) * 0.08;
+        } else {
+          if (tankLevel < 0.78 && mode === 'auto') {
+            tankLevel += (0.80 - tankLevel) * 0.05;
+          }
+          if (mode === 'auto') {
+            if (pumpOn) {
+              moisture += 0.16;
+              tankLevel = Math.max(0.32, tankLevel - 0.0004);
+              if (moisture >= highThresh) {
+                moisture = highThresh;
+                pumpOn = false;
+              }
+            } else {
+              moisture -= 0.11;
+              tankLevel = Math.min(0.85, tankLevel + 0.0002);
+              if (moisture <= lowThresh) {
+                moisture = lowThresh;
+                pumpOn = true;
+              }
+            }
+            slider.value = moisture.toFixed(0);
+          }
+        }
+
+        // Lưu lịch sử vẽ đồ thị Hysteresis
+        history.push(mode === 'error' ? 0 : moisture);
+        if (history.length > MAX_HISTORY) history.shift();
+
+        if (pumpOn) {
+          impellerAngle += 0.26;
+          if (Math.random() < 0.68) {
+            droplets.push({
+              x: W * 0.59 + (Math.random() - 0.5) * 14,
+              y: H * 0.32,
+              vx: (Math.random() - 0.5) * 0.7,
+              vy: 2.3 + Math.random() * 1.5,
+              r: 2.2 + Math.random() * 1.4
+            });
+          }
+        }
+
+        const soilTopY = H * 0.66;
+        for (let i = droplets.length - 1; i >= 0; i--) {
+          const d = droplets[i];
+          d.x += d.vx;
+          d.y += d.vy;
+          d.vy += 0.12;
+          if (d.y >= soilTopY) {
+            droplets.splice(i, 1);
+          }
+        }
+      }
+
+      ctx.clearRect(0, 0, W, H);
+
+      // HUD thông số trực tiếp góc trên trái
+      ctx.fillStyle = '#E2E8F0';
+      ctx.font = '600 12px "Be Vietnam Pro", monospace';
+      let statusHud = `ĐỘ ẨM = ${moisture.toFixed(1)}%  |  BẬT < ${lowThresh}%  |  TẮT ≥ ${highThresh}%`;
+      if (mode === 'error') statusHud = 'TRẠNG THÁI: LỖI CẢM BIẾN A0  |  BƠM: NGẮT AN TOÀN';
+      if (mode === 'empty_tank') statusHud = 'CẢNH BÁO: CẠN BÌNH NƯỚC  |  KHÓA BƠM CHỐNG CHÁY';
+      ctx.fillText(statusHud, 18, 26);
+
+      if (isPaused) {
+        drawRoundedRect(18, 36, 118, 22, 4, 'rgba(217, 119, 6, 0.25)', '#F59E0B');
+        ctx.fillStyle = '#FBBF24';
+        ctx.font = '700 10px "Be Vietnam Pro"';
+        ctx.fillText('⏸ ĐANG TẠM DỪNG', 28, 50);
+      }
+
+      // Vẽ đồ thị Hysteresis góc trên phải
+      drawHysteresisChart(W);
+
+      // Đường nền
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(18, H - 26);
+      ctx.lineTo(W - 18, H - 26);
+      ctx.stroke();
+
+      // A. BÌNH NƯỚC + PHAO BÁO CẠN
+      const tankX = W * 0.05;
+      const tankY = H * 0.44;
+      const tankW = 80;
+      const tankH = H - 26 - tankY;
+
+      const waterH = tankH * tankLevel;
+      const waterY = tankY + tankH - waterH;
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(tankX + 2, waterY, tankW - 4, Math.max(0, waterH - 2), [0, 0, 6, 6]);
+      ctx.fillStyle = mode === 'empty_tank' ? 'rgba(239, 68, 68, 0.35)' : 'rgba(56, 189, 248, 0.42)';
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(tankX + 2, waterY);
+      for (let wx = 0; wx <= tankW - 4; wx += 4) {
+        const wy = waterY + Math.sin(wx * 0.15 + wavePhase) * 2.0;
+        ctx.lineTo(tankX + 2 + wx, wy);
+      }
+      ctx.strokeStyle = mode === 'empty_tank' ? '#EF4444' : '#38BDF8';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+
+      // Phao cảm biến mực nước ở đáy bình
+      const floatY = tankY + tankH - 14;
+      drawRoundedRect(tankX + 6, floatY, 14, 8, 2, mode === 'empty_tank' ? '#EF4444' : '#34D399', null);
+
+      drawRoundedRect(tankX, tankY, tankW, tankH, 8, null, mode === 'empty_tank' ? '#EF4444' : '#64748B');
+      ctx.fillStyle = mode === 'empty_tank' ? '#FCA5A5' : '#94A3B8';
+      ctx.font = '600 10.5px "Be Vietnam Pro"';
+      ctx.fillText(mode === 'empty_tank' ? 'BÌNH CẠN!' : 'BÌNH NƯỚC', tankX + 10, tankY - 8);
+
+      // B. MÁY BƠM MINI
+      const pumpX = tankX + tankW + 34;
+      const pumpY = H - 60;
+      const pumpR = 20;
+
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(tankX + tankW, pumpY);
+      ctx.lineTo(pumpX - pumpR, pumpY);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(pumpX, pumpY, pumpR, 0, Math.PI * 2);
+      ctx.fillStyle = pumpOn ? '#0369A1' : (mode === 'empty_tank' ? '#7F1D1D' : '#1E293B');
+      ctx.fill();
+      ctx.strokeStyle = pumpOn ? '#38BDF8' : (mode === 'empty_tank' ? '#EF4444' : '#64748B');
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      ctx.save();
+      ctx.translate(pumpX, pumpY);
+      ctx.rotate(impellerAngle);
+      ctx.strokeStyle = '#F8FAFC';
+      ctx.lineWidth = 2.3;
+      for (let b = 0; b < 4; b++) {
+        ctx.rotate(Math.PI / 2);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, -11);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      ctx.fillStyle = '#CBD5E1';
+      ctx.font = '600 10.5px "Be Vietnam Pro"';
+      ctx.fillText('MÁY BƠM', pumpX - 24, pumpY + 32);
+
+      // C. ỐNG DẪN NƯỚC LÊN VÒI TƯỚI
+      const nozzleX = W * 0.59;
+      const pipeP1 = { x: pumpX, y: pumpY - pumpR };
+      const pipeP2 = { x: pumpX, y: H * 0.25 };
+      const pipeP3 = { x: nozzleX, y: H * 0.25 };
+      const pipeP4 = { x: nozzleX, y: H * 0.30 };
+
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 8;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(pipeP1.x, pipeP1.y);
+      ctx.lineTo(pipeP2.x, pipeP2.y);
+      ctx.lineTo(pipeP3.x, pipeP3.y);
+      ctx.lineTo(pipeP4.x, pipeP4.y);
+      ctx.stroke();
+
+      if (pumpOn) {
+        ctx.strokeStyle = '#38BDF8';
+        ctx.lineWidth = 4;
+        ctx.setLineDash([10, 10]);
+        ctx.lineDashOffset = -wavePhase * 18;
+        ctx.beginPath();
+        ctx.moveTo(pipeP1.x, pipeP1.y);
+        ctx.lineTo(pipeP2.x, pipeP2.y);
+        ctx.lineTo(pipeP3.x, pipeP3.y);
+        ctx.lineTo(pipeP4.x, pipeP4.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      drawRoundedRect(pipeP4.x - 8, pipeP4.y - 2, 16, 8, 3, '#94A3B8', null);
+
+      ctx.fillStyle = '#38BDF8';
+      droplets.forEach(d => {
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // D. KHỐI VI ĐIỀU KHIỂN & RELAY
+      const ctrlX = W * 0.29;
+      const ctrlY = H * 0.39;
+      const ctrlW = 122;
+      const ctrlH = 50;
+      drawRoundedRect(ctrlX, ctrlY, ctrlW, ctrlH, 8, '#162638', '#34D399');
+      ctx.fillStyle = '#F8FAFC';
+      ctx.font = '700 11px "Be Vietnam Pro"';
+      ctx.fillText('VI ĐIỀU KHIỂN', ctrlX + 18, ctrlY + 21);
+      ctx.fillStyle = '#94A3B8';
+      ctx.font = '500 10px "Be Vietnam Pro"';
+      ctx.fillText('Arduino / ESP32', ctrlX + 19, ctrlY + 37);
+
+      const relX = W * 0.29;
+      const relY = H * 0.62;
+      const relW = 122;
+      const relH = 46;
+      drawRoundedRect(
+        relX, relY, relW, relH, 8,
+        pumpOn ? 'rgba(45, 138, 104, 0.25)' : '#1E293B',
+        pumpOn ? '#34D399' : '#64748B'
+      );
+      ctx.fillStyle = '#F8FAFC';
+      ctx.font = '700 11px "Be Vietnam Pro"';
+      ctx.fillText('MODULE RELAY', relX + 16, relY + 20);
+      ctx.fillStyle = pumpOn ? '#34D399' : '#94A3B8';
+      ctx.font = '600 10px "Be Vietnam Pro"';
+      ctx.fillText(pumpOn ? '● ĐÓNG MẠCH' : '○ NGẮT MẠCH', relX + 20, relY + 35);
+
+      // Dây điều khiển Controller -> Relay -> Pump + Hạt xung tín hiệu
+      const cBot = { x: ctrlX + ctrlW / 2, y: ctrlY + ctrlH };
+      const rTop = { x: relX + relW / 2, y: relY };
+      const rLeft = { x: relX, y: relY + relH / 2 };
+      const pRight = { x: pumpX + pumpR, y: pumpY };
+
+      ctx.strokeStyle = pumpOn ? '#34D399' : '#475569';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(cBot.x, cBot.y);
+      ctx.lineTo(rTop.x, rTop.y);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(rLeft.x, rLeft.y);
+      ctx.lineTo(pRight.x, pRight.y);
+      ctx.stroke();
+
+      if (pumpOn) {
+        // Hạt xung từ Controller -> Relay
+        const py1 = cBot.y + (rTop.y - cBot.y) * sig2;
+        ctx.beginPath();
+        ctx.arc(cBot.x, py1, 3.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#34D399';
+        ctx.fill();
+
+        // Hạt xung từ Relay -> Máy bơm
+        const px2 = rLeft.x + (pRight.x - rLeft.x) * sig2;
+        const py2 = rLeft.y + (pRight.y - rLeft.y) * sig2;
+        ctx.beginPath();
+        ctx.arc(px2, py2, 3.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#38BDF8';
+        ctx.fill();
+      }
+
+      // E. CHẬU CÂY & CẢM BIẾN ĐỘ ẨM
+      const potX = W * 0.52;
+      const potW = 158;
+      const potTopY = H * 0.62;
+      const potBotY = H - 26;
+
+      const stemX = potX + potW * 0.68;
+      const healthAngle = (mode === 'error' || mode === 'empty_tank') ? 0.25 : (1 - moisture / 100) * 0.32;
+      ctx.strokeStyle = '#34D399';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(stemX, potTopY + 6);
+      ctx.quadraticCurveTo(stemX - 4, potTopY - 42, stemX + 2, potTopY - 72);
+      ctx.stroke();
+
+      ctx.fillStyle = moisture < lowThresh ? '#A3E635' : '#34D399';
+      ctx.save();
+      ctx.translate(stemX, potTopY - 44);
+      ctx.rotate(-0.45 - healthAngle);
+      ctx.beginPath();
+      ctx.ellipse(-17, 0, 17, 7.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      ctx.translate(stemX + 1, potTopY - 58);
+      ctx.rotate(0.45 + healthAngle);
+      ctx.beginPath();
+      ctx.ellipse(17, 0, 17, 7.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.beginPath();
+      ctx.moveTo(potX, potTopY);
+      ctx.lineTo(potX + potW, potTopY);
+      ctx.lineTo(potX + potW - 16, potBotY);
+      ctx.lineTo(potX + 16, potBotY);
+      ctx.closePath();
+      ctx.fillStyle = '#9A3412';
+      ctx.fill();
+      ctx.strokeStyle = '#C2410C';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(potX + 4, potTopY + 10);
+      ctx.lineTo(potX + potW - 4, potTopY + 10);
+      ctx.lineTo(potX + potW - 16, potBotY - 3);
+      ctx.lineTo(potX + 16, potBotY - 3);
+      ctx.closePath();
+      ctx.fillStyle = getSoilColor(moisture);
+      ctx.fill();
+
+      const sensX = potX + 30;
+      const sensY = potTopY - 24;
+      drawRoundedRect(sensX, sensY, 32, 23, 4, '#2D8A68', '#6EE7B7');
+      ctx.fillStyle = '#E2E8F0';
+      ctx.fillRect(sensX + 6, sensY + 23, 4.5, 38);
+      ctx.fillRect(sensX + 21.5, sensY + 23, 4.5, 38);
+
+      if (mode !== 'error') {
+        const pulseAlpha = 0.25 + (moisture / 100) * 0.65;
+        ctx.strokeStyle = `rgba(56, 189, 248, ${pulseAlpha})`;
+        ctx.lineWidth = 2;
+        for (let w = 0; w < 3; w++) {
+          const wy = sensY + 32 + w * 9.5 + Math.sin(wavePhase + w) * 2;
+          ctx.beginPath();
+          ctx.moveTo(sensX + 10.5, wy);
+          ctx.lineTo(sensX + 21.5, wy);
+          ctx.stroke();
+        }
+      }
+
+      ctx.fillStyle = '#6EE7B7';
+      ctx.font = '600 10.5px "Be Vietnam Pro"';
+      ctx.fillText('CẢM BIẾN', sensX - 10, sensY - 8);
+
+      // Dây tín hiệu Sensor -> Controller
+      const sStart = { x: sensX, y: sensY + 11 };
+      const sMid = { x: ctrlX + ctrlW + 24, y: sensY + 11 };
+      const sEnd = { x: ctrlX + ctrlW, y: ctrlY + 25 };
+
+      ctx.strokeStyle = mode === 'error' ? '#EF4444' : '#34D399';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.moveTo(sStart.x, sStart.y);
+      ctx.lineTo(sMid.x, sMid.y);
+      ctx.lineTo(sMid.x, sEnd.y);
+      ctx.lineTo(sEnd.x, sEnd.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      if (mode !== 'error') {
+        const dotX = sStart.x + (sEnd.x - sStart.x) * sig1;
+        const dotY = sig1 < 0.5 ? sStart.y : sEnd.y;
+        ctx.beginPath();
+        ctx.arc(dotX, dotY, 3.8, 0, Math.PI * 2);
+        ctx.fillStyle = '#34D399';
+        ctx.fill();
+      }
+
+      updateTelemetryUI();
+      requestAnimationFrame(animate);
+    }
+
+    animate();
+  </script>
+</body>
+</html>

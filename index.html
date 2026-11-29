@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mô phỏng Nguyên lý Hệ thống Tưới nước Tự động</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Lora:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-cream: #F6F3EC;
+      --card-bg: #FFFFFF;
+      --border-soft: #E2DDD2;
+      --text-main: #1E2022;
+      --text-muted: #5C6166;
+      --accent-green: #2E7D32;
+      --accent-amber: #D97706;
+      --accent-red: #C62828;
+      --accent-blue: #0284C7;
+      --canvas-bg: #16181D;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Be Vietnam Pro', sans-serif;
+      background-color: var(--bg-cream);
+      color: var(--text-main);
+      padding: 20px 28px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .container {
+      max-width: 1220px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    /* Header */
+    .eyebrow {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    h1 {
+      font-family: 'Lora', serif;
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 14px;
+    }
+
+    /* Toolbar buttons */
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .btn {
+      font-family: 'Be Vietnam Pro', sans-serif;
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: 1.5px solid var(--border-soft);
+      background: var(--card-bg);
+      color: var(--text-main);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn:hover {
+      border-color: #B8B0A0;
+      transform: translateY(-1px);
+    }
+
+    .btn.active {
+      background: #1E2022;
+      color: #FFFFFF;
+      border-color: #1E2022;
+    }
+
+    .btn.btn-danger {
+      background: #991B1B;
+      color: #FFFFFF;
+      border-color: #991B1B;
+    }
+
+    .btn.btn-danger.active {
+      box-shadow: 0 0 0 3px rgba(153, 27, 27, 0.25);
+    }
+
+    /* Main Grid */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.85fr 1fr;
+      gap: 20px;
+      align-items: stretch;
+    }
+
+    /* Left Simulation Stage */
+    .stage-card {
+      background: var(--canvas-bg);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.08);
+    }
+
+    .canvas-wrapper {
+      position: relative;
+      width: 100%;
+      height: 360px;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .slider-bar {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 6px 4px;
+      color: #E5E7EB;
+      font-size: 13px;
+    }
+
+    .slider-bar label {
+      font-weight: 600;
+      white-space: nowrap;
+      color: #F3F4F6;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      accent-color: #38BDF8;
+      cursor: pointer;
+      height: 6px;
+    }
+
+    .status-caption {
+      font-size: 12.5px;
+      color: #9CA3AF;
+      max-width: 340px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Right Telemetry Column */
+    .telemetry-col {
+      background: var(--card-bg);
+      border: 1px solid var(--border-soft);
+      border-radius: 14px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .metric-block {
+      border-bottom: 1px solid #EFECE4;
+      padding-bottom: 12px;
+    }
+
+    .metric-block:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .metric-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .metric-value {
+      font-family: 'Lora', serif;
+      font-size: 30px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.15;
+    }
+
+    .metric-sub {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+
+    /* Threshold bar */
+    .progress-track {
+      position: relative;
+      height: 8px;
+      background: #E5E7EB;
+      border-radius: 99px;
+      margin-top: 8px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 50%;
+      background: var(--accent-blue);
+      transition: width 0.15s ease, background-color 0.2s ease;
+    }
+
+    /* LED indicators */
+    .led-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-top: 6px;
+    }
+
+    .led-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .led-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #D1D5DB;
+      transition: all 0.2s ease;
+    }
+
+    .led-dot.red.on {
+      background: #EF4444;
+      box-shadow: 0 0 10px #EF4444;
+    }
+
+    .led-dot.yellow.on {
+      background: #F59E0B;
+      box-shadow: 0 0 10px #F59E0B;
+    }
+
+    .led-dot.green.on {
+      background: #10B981;
+      box-shadow: 0 0 10px #10B981;
+    }
+
+    .led-item.active-text {
+      color: var(--text-main);
+      font-weight: 700;
+    }
+
+    /* Pump status badge */
+    .pump-status {
+      font-size: 15px;
+      font-weight: 700;
+      margin-top: 4px;
+    }
+
+    .pump-on {
+      color: var(--accent-blue);
+    }
+
+    .pump-off {
+      color: var(--accent-green);
+    }
+
+    .pump-err {
+      color: var(--accent-red);
+    }
+
+    @media (max-width: 900px) {
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+      .canvas-wrapper {
+        height: 300px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="eyebrow">MÔ PHỎNG TRỰC QUAN &amp; CHUYỂN ĐỘNG TƯƠNG TÁC • PHẦN NGƯỜI 2</div>
+    <h1>Mô phỏng Nguyên lý Hệ thống Tưới nước Tự động</h1>
+
+    <div class="controls-bar">
+      <button class="btn active" id="btnAuto" onclick="setMode('auto')">▶ Chạy tự động (Khô → Tưới → Ẩm)</button>
+      <button class="btn" id="btnDry" onclick="setPreset(20)">🌵 Đất khô (20%)</button>
+      <button class="btn" id="btnHyst" onclick="setPreset(48)">⚖️ Vùng trễ (48%)</button>
+      <button class="btn" id="btnWet" onclick="setPreset(82)">💧 Đất ẩm (82%)</button>
+      <button class="btn btn-danger" id="btnErr" onclick="setMode('error')">⚠️ Lỗi cảm biến</button>
+    </div>
+
+    <div class="main-grid">
+      <!-- Left: Interactive Canvas Animation -->
+      <div class="stage-card">
+        <div class="canvas-wrapper">
+          <canvas id="simCanvas"></canvas>
+        </div>
+        <div class="slider-bar">
+          <label for="moistureSlider">Kéo chỉnh độ ẩm:</label>
+          <input type="range" id="moistureSlider" min="0" max="100" value="25" />
+          <span class="status-caption" id="statusCaption">Đất khô (&lt;35%): Relay đóng, máy bơm đang tưới nước.</span>
+        </div>
+      </div>
+
+      <!-- Right: Live Telemetry Cards -->
+      <div class="telemetry-col">
+        <div class="metric-block">
+          <div class="metric-label">ĐỘ ẨM ĐẤT ĐO ĐƯỢC</div>
+          <div class="metric-value" id="valMoisture">25.0 %</div>
+          <div class="progress-track">
+            <div class="progress-fill" id="moistureBar"></div>
+          </div>
+          <div class="metric-sub">Ngưỡng bật bơm: &lt; 35% • Ngưỡng tắt bơm: ≥ 65%</div>
+        </div>
+
+        <div class="metric-block">
+          <div class="metric-label">TÍN HIỆU CẢM BIẾN (CHÂN A0)</div>
+          <div class="metric-value" id="valAdc">818 <span style="font-size:15px;font-weight:500;">ADC (3.99 V)</span></div>
+          <div class="metric-sub">Đất càng khô → Điện trở càng lớn → Điện áp A0 càng cao</div>
+        </div>
+
+        <div class="metric-block">
+          <div class="metric-label">TRẠNG THÁI ĐÈN BÁO &amp; RELAY</div>
+          <div class="led-row">
+            <div class="led-item" id="ledRedWrap"><span class="led-dot red" id="ledRed"></span>Khô</div>
+            <div class="led-item" id="ledYellowWrap"><span class="led-dot yellow" id="ledYellow"></span>Vùng trễ</div>
+            <div class="led-item" id="ledGreenWrap"><span class="led-dot green" id="ledGreen"></span>Đủ ẩm</div>
+          </div>
+          <div class="metric-sub" id="relayText" style="margin-top:6px;">Tiếp điểm Relay: ĐÓNG (COM nối NO)</div>
+        </div>
+
+        <div class="metric-block">
+          <div class="metric-label">TRẠNG THÁI MÁY BƠM NƯỚC</div>
+          <div class="pump-status pump-on" id="pumpText">ĐANG BƠM NƯỚC (ON)</div>
+          <div class="metric-sub" id="pumpSub">Cấp nước cho cây đến khi đạt ngưỡng 65%.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('simCanvas');
+    const ctx = canvas.getContext('2d');
+    const slider = document.getElementById('moistureSlider');
+
+    // Simulation state
+    let mode = 'auto'; // 'auto' | 'manual' | 'error'
+    let moisture = 25.0; // 0 - 100%
+    let pumpOn = true;
+    let tankLevel = 0.82; // 0.25 - 0.90
+    let impellerAngle = 0;
+    let wavePhase = 0;
+    let signalProgress = 0;
+
+    // Water droplets & pipe flow particles
+    let droplets = [];
+    let pipeParticles = [];
+    for (let i = 0; i < 18; i++) {
+      pipeParticles.push({ t: i / 18 });
+    }
+
+    // Resize canvas cleanly for Retina/HD screens
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    // Button controls
+    function updateButtonStates() {
+      document.querySelectorAll('.btn').forEach(b => b.classList.remove('active'));
+      if (mode === 'auto') document.getElementById('btnAuto').classList.add('active');
+      if (mode === 'error') document.getElementById('btnErr').classList.add('active');
+    }
+
+    function setMode(newMode) {
+      mode = newMode;
+      if (mode === 'auto' && moisture >= 65) {
+        pumpOn = false;
+      }
+      updateButtonStates();
+    }
+
+    function setPreset(val) {
+      mode = 'manual';
+      moisture = val;
+      slider.value = val;
+      if (val < 35) pumpOn = true;
+      else if (val >= 65) pumpOn = false;
+      updateButtonStates();
+    }
+
+    slider.addEventListener('input', (e) => {
+      mode = 'manual';
+      moisture = parseFloat(e.target.value);
+      if (moisture < 35) pumpOn = true;
+      else if (moisture >= 65) pumpOn = false;
+      updateButtonStates();
+    });
+
+    // Helper: interpolate soil RGB color from dry brown to rich moist dark brown
+    function getSoilColor(m) {
+      const t = Math.max(0, Math.min(1, m / 100));
+      const r = Math.round(168 - t * 92);
+      const g = Math.round(126 - t * 74);
+      const b = Math.round(82 - t * 50);
+      return `rgb(${r}, ${g}, ${b})`;
+    }
+
+    function updateTelemetryUI() {
+      const valMoistureEl = document.getElementById('valMoisture');
+      const valAdcEl = document.getElementById('valAdc');
+      const barEl = document.getElementById('moistureBar');
+      const relayEl = document.getElementById('relayText');
+      const pumpTextEl = document.getElementById('pumpText');
+      const pumpSubEl = document.getElementById('pumpSub');
+      const captionEl = document.getElementById('statusCaption');
+
+      const ledRed = document.getElementById('ledRed');
+      const ledYellow = document.getElementById('ledYellow');
+      const ledGreen = document.getElementById('ledGreen');
+      const ledRedW = document.getElementById('ledRedWrap');
+      const ledYellowW = document.getElementById('ledYellowWrap');
+      const ledGreenW = document.getElementById('ledGreenWrap');
+
+      [ledRed, ledYellow, ledGreen].forEach(el => el.classList.remove('on'));
+      [ledRedW, ledYellowW, ledGreenW].forEach(el => el.classList.remove('active-text'));
+
+      if (mode === 'error') {
+        valMoistureEl.textContent = 'LỖI ĐO';
+        valAdcEl.innerHTML = '0 <span style="font-size:15px;font-weight:500;">ADC (0.00 V)</span>';
+        barEl.style.width = '0%';
+        ledRed.classList.add('on');
+        ledRedW.classList.add('active-text');
+        relayEl.textContent = 'Tiếp điểm Relay: NGẮT AN TOÀN (NO)';
+        pumpTextEl.textContent = 'NGẮT BƠM KHẨN CẤP (SAFE OFF)';
+        pumpTextEl.className = 'pump-status pump-err';
+        pumpSubEl.textContent = 'Mất tín hiệu cảm biến — chống tràn nước.';
+        captionEl.textContent = 'Cảnh báo: Tuột dây cảm biến A0, hệ thống tự động khóa bơm!';
+        return;
+      }
+
+      valMoistureEl.textContent = moisture.toFixed(1) + ' %';
+      const adc = Math.round(1023 - (moisture / 100) * 720);
+      const volt = ((adc / 1023) * 5).toFixed(2);
+      valAdcEl.innerHTML = `${adc} <span style="font-size:15px;font-weight:500;">ADC (${volt} V)</span>`;
+
+      barEl.style.width = moisture + '%';
+      if (moisture < 35) {
+        barEl.style.backgroundColor = '#EF4444';
+        ledRed.classList.add('on');
+        ledRedW.classList.add('active-text');
+      } else if (moisture < 65) {
+        barEl.style.backgroundColor = '#F59E0B';
+        ledYellow.classList.add('on');
+        ledYellowW.classList.add('active-text');
+      } else {
+        barEl.style.backgroundColor = '#10B981';
+        ledGreen.classList.add('on');
+        ledGreenW.classList.add('active-text');
+      }
+
+      if (pumpOn) {
+        relayEl.textContent = 'Tiếp điểm Relay: ĐÓNG (COM nối NO)';
+        pumpTextEl.textContent = 'ĐANG BƠM NƯỚC (ON)';
+        pumpTextEl.className = 'pump-status pump-on';
+        pumpSubEl.textContent = 'Bơm hoạt động cho tới khi độ ẩm đạt 65%.';
+        captionEl.textContent = moisture < 35
+          ? 'Đất khô (<35%): Vi điều khiển kích Relay bật máy bơm.'
+          : 'Đang tưới bù ẩm (35%–65%): Duy trì bơm đến ngưỡng 65%.';
+      } else {
+        relayEl.textContent = 'Tiếp điểm Relay: MỞ (Ngắt nguồn bơm)';
+        pumpTextEl.textContent = 'NGỪNG BƠM (OFF)';
+        pumpTextEl.className = 'pump-status pump-off';
+        pumpSubEl.textContent = 'Đất đủ ẩm, hệ thống ở trạng thái giám sát.';
+        captionEl.textContent = moisture >= 65
+          ? 'Đất đủ ẩm (≥65%): Relay ngắt, máy bơm dừng hoạt động.'
+          : 'Vùng trễ Hysteresis (35%–65%): Giữ trạng thái tắt chống nhấp nháy.';
+      }
+    }
+
+    function drawRoundedRect(x, y, w, h, r, fill, stroke) {
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, r);
+      if (fill) {
+        ctx.fillStyle = fill;
+        ctx.fill();
+      }
+      if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+    }
+
+    function animate() {
+      const W = canvas.parentElement.getBoundingClientRect().width;
+      const H = canvas.parentElement.getBoundingClientRect().height;
+
+      // 1. Update physics
+      wavePhase += 0.06;
+      signalProgress = (signalProgress + 0.018) % 1;
+
+      if (mode === 'error') {
+        pumpOn = false;
+      } else if (mode === 'auto') {
+        if (pumpOn) {
+          moisture += 0.14;
+          tankLevel = Math.max(0.35, tankLevel - 0.0004);
+          if (moisture >= 65) {
+            moisture = 65;
+            pumpOn = false;
+          }
+        } else {
+          moisture -= 0.09;
+          tankLevel = Math.min(0.85, tankLevel + 0.0002);
+          if (moisture <= 25) {
+            moisture = 25;
+            pumpOn = true;
+          }
+        }
+        slider.value = moisture.toFixed(0);
+      }
+
+      if (pumpOn) {
+        impellerAngle += 0.25;
+        // Spawn water droplets from nozzle
+        if (Math.random() < 0.65) {
+          droplets.push({
+            x: W * 0.72 + (Math.random() - 0.5) * 14,
+            y: H * 0.34,
+            vx: (Math.random() - 0.5) * 0.7,
+            vy: 2.2 + Math.random() * 1.5,
+            r: 2.2 + Math.random() * 1.4
+          });
+        }
+      }
+
+      // Update droplets
+      const soilTopY = H * 0.67;
+      for (let i = droplets.length - 1; i >= 0; i--) {
+        const d = droplets[i];
+        d.x += d.vx;
+        d.y += d.vy;
+        d.vy += 0.12;
+        if (d.y >= soilTopY) {
+          droplets.splice(i, 1);
+        }
+      }
+
+      // 2. Clear Canvas
+      ctx.clearRect(0, 0, W, H);
+
+      // Top formula & live status HUD (matching reference style)
+      ctx.fillStyle = '#E5E7EB';
+      ctx.font = '600 13px "Be Vietnam Pro", monospace';
+      const statusHud = mode === 'error'
+        ? 'TRẠNG THÁI: LỖI CẢM BIẾN A0  |  BƠM: NGẮT AN TOÀN'
+        : `ĐỘ ẨM = ${moisture.toFixed(1)}%  |  NGƯỠNG BẬT < 35%  |  NGƯỠNG TẮT ≥ 65%`;
+      ctx.fillText(statusHud, 20, 28);
+
+      // Ground baseline
+      ctx.strokeStyle = '#374151';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(20, H - 28);
+      ctx.lineTo(W - 20, H - 28);
+      ctx.stroke();
+
+      // --- A. WATER TANK (Left) ---
+      const tankX = W * 0.06;
+      const tankY = H * 0.44;
+      const tankW = 86;
+      const tankH = H - 28 - tankY;
+
+      // Water inside tank
+      const waterH = tankH * tankLevel;
+      const waterY = tankY + tankH - waterH;
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(tankX + 2, waterY, tankW - 4, waterH - 2, [0, 0, 6, 6]);
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.42)';
+      ctx.fill();
+
+      // Animated water surface wave
+      ctx.beginPath();
+      ctx.moveTo(tankX + 2, waterY);
+      for (let wx = 0; wx <= tankW - 4; wx += 4) {
+        const wy = waterY + Math.sin(wx * 0.15 + wavePhase) * 2.2;
+        ctx.lineTo(tankX + 2 + wx, wy);
+      }
+      ctx.strokeStyle = '#38BDF8';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+
+      // Tank frame
+      drawRoundedRect(tankX, tankY, tankW, tankH, 8, null, '#6B7280');
+      ctx.fillStyle = '#9CA3AF';
+      ctx.font = '600 11px "Be Vietnam Pro"';
+      ctx.fillText('BÌNH NƯỚC', tankX + 12, tankY - 8);
+
+      // --- B. MINI WATER PUMP ---
+      const pumpX = tankX + tankW + 36;
+      const pumpY = H - 64;
+      const pumpR = 22;
+
+      // Pipe from tank to pump
+      ctx.strokeStyle = '#4B5563';
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(tankX + tankW, pumpY);
+      ctx.lineTo(pumpX - pumpR, pumpY);
+      ctx.stroke();
+
+      // Pump body
+      ctx.beginPath();
+      ctx.arc(pumpX, pumpY, pumpR, 0, Math.PI * 2);
+      ctx.fillStyle = pumpOn ? '#0369A1' : '#1F2937';
+      ctx.fill();
+      ctx.strokeStyle = pumpOn ? '#38BDF8' : '#6B7280';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // Spinning impeller blades
+      ctx.save();
+      ctx.translate(pumpX, pumpY);
+      ctx.rotate(impellerAngle);
+      ctx.strokeStyle = '#F9FAFB';
+      ctx.lineWidth = 2.5;
+      for (let b = 0; b < 4; b++) {
+        ctx.rotate(Math.PI / 2);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, -13);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      ctx.fillStyle = '#D1D5DB';
+      ctx.font = '600 11px "Be Vietnam Pro"';
+      ctx.fillText('MÁY BƠM', pumpX - 26, pumpY + 34);
+
+      // --- C. WATER PIPE TO NOZZLE ---
+      const pipeP1 = { x: pumpX, y: pumpY - pumpR };
+      const pipeP2 = { x: pumpX, y: H * 0.28 };
+      const pipeP3 = { x: W * 0.72, y: H * 0.28 };
+      const pipeP4 = { x: W * 0.72, y: H * 0.33 };
+
+      ctx.strokeStyle = '#374151';
+      ctx.lineWidth = 8;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(pipeP1.x, pipeP1.y);
+      ctx.lineTo(pipeP2.x, pipeP2.y);
+      ctx.lineTo(pipeP3.x, pipeP3.y);
+      ctx.lineTo(pipeP4.x, pipeP4.y);
+      ctx.stroke();
+
+      // Inner water flow inside pipe
+      if (pumpOn) {
+        ctx.strokeStyle = '#0EA5E9';
+        ctx.lineWidth = 4;
+        ctx.setLineDash([10, 10]);
+        ctx.lineDashOffset = -wavePhase * 18;
+        ctx.beginPath();
+        ctx.moveTo(pipeP1.x, pipeP1.y);
+        ctx.lineTo(pipeP2.x, pipeP2.y);
+        ctx.lineTo(pipeP3.x, pipeP3.y);
+        ctx.lineTo(pipeP4.x, pipeP4.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Nozzle head
+      drawRoundedRect(pipeP4.x - 8, pipeP4.y - 2, 16, 8, 3, '#9CA3AF', null);
+
+      // Falling water droplets
+      ctx.fillStyle = '#38BDF8';
+      droplets.forEach(d => {
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // --- D. BLOCK DIAGRAM / CONTROLLER & RELAY (Center) ---
+      const ctrlX = W * 0.34;
+      const ctrlY = H * 0.42;
+      const ctrlW = 126;
+      const ctrlH = 54;
+      drawRoundedRect(ctrlX, ctrlY, ctrlW, ctrlH, 8, '#1E293B', '#38BDF8');
+      ctx.fillStyle = '#F8FAFC';
+      ctx.font = '700 12px "Be Vietnam Pro"';
+      ctx.fillText('VI ĐIỀU KHIỂN', ctrlX + 18, ctrlY + 23);
+      ctx.fillStyle = '#94A3B8';
+      ctx.font = '500 11px "Be Vietnam Pro"';
+      ctx.fillText('Arduino / ESP32', ctrlX + 19, ctrlY + 40);
+
+      // Relay module box
+      const relX = W * 0.34;
+      const relY = H * 0.64;
+      const relW = 126;
+      const relH = 48;
+      drawRoundedRect(
+        relX, relY, relW, relH, 8,
+        pumpOn ? 'rgba(2, 132, 199, 0.22)' : '#1F2937',
+        pumpOn ? '#38BDF8' : '#6B7280'
+      );
+      ctx.fillStyle = '#F8FAFC';
+      ctx.font = '700 12px "Be Vietnam Pro"';
+      ctx.fillText('MODULE RELAY', relX + 17, relY + 21);
+      ctx.fillStyle = pumpOn ? '#38BDF8' : '#9CA3AF';
+      ctx.font = '600 11px "Be Vietnam Pro"';
+      ctx.fillText(pumpOn ? '● ĐÓNG MẠCH' : '○ NGẮT MẠCH', relX + 21, relY + 37);
+
+      // Control wire: Controller -> Relay -> Pump
+      ctx.strokeStyle = pumpOn ? '#38BDF8' : '#4B5563';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(ctrlX + ctrlW / 2, ctrlY + ctrlH);
+      ctx.lineTo(relX + relW / 2, relY);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(relX, relY + relH / 2);
+      ctx.lineTo(pumpX + pumpR, pumpY);
+      ctx.stroke();
+
+      // --- E. PLANT POT & SOIL MOISTURE SENSOR (Right) ---
+      const potX = W * 0.64;
+      const potW = 170;
+      const potTopY = H * 0.64;
+      const potBotY = H - 28;
+
+      // Plant stem & leaves
+      const stemX = potX + potW * 0.68;
+      const healthAngle = mode === 'error' ? 0.25 : (1 - moisture / 100) * 0.32;
+      ctx.strokeStyle = '#22C55E';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(stemX, potTopY + 6);
+      ctx.quadraticCurveTo(stemX - 4, potTopY - 45, stemX + 2, potTopY - 78);
+      ctx.stroke();
+
+      // Left & Right Leaves
+      ctx.fillStyle = moisture < 35 ? '#84CC16' : '#22C55E';
+      ctx.save();
+      ctx.translate(stemX, potTopY - 48);
+      ctx.rotate(-0.45 - healthAngle);
+      ctx.beginPath();
+      ctx.ellipse(-18, 0, 18, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      ctx.translate(stemX + 1, potTopY - 64);
+      ctx.rotate(0.45 + healthAngle);
+      ctx.beginPath();
+      ctx.ellipse(18, 0, 18, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Pot trapezoid
+      ctx.beginPath();
+      ctx.moveTo(potX, potTopY);
+      ctx.lineTo(potX + potW, potTopY);
+      ctx.lineTo(potX + potW - 18, potBotY);
+      ctx.lineTo(potX + 18, potBotY);
+      ctx.closePath();
+      ctx.fillStyle = '#9A3412';
+      ctx.fill();
+      ctx.strokeStyle = '#C2410C';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Soil layer inside pot
+      ctx.beginPath();
+      ctx.moveTo(potX + 4, potTopY + 10);
+      ctx.lineTo(potX + potW - 4, potTopY + 10);
+      ctx.lineTo(potX + potW - 18, potBotY - 3);
+      ctx.lineTo(potX + 18, potBotY - 3);
+      ctx.closePath();
+      ctx.fillStyle = getSoilColor(moisture);
+      ctx.fill();
+
+      // Soil Moisture Sensor Probe inserted into soil
+      const sensX = potX + 34;
+      const sensY = potTopY - 26;
+      drawRoundedRect(sensX, sensY, 34, 24, 4, '#1D4ED8', '#60A5FA');
+      // Two metallic prongs
+      ctx.fillStyle = '#E5E7EB';
+      ctx.fillRect(sensX + 6, sensY + 24, 5, 42);
+      ctx.fillRect(sensX + 23, sensY + 24, 5, 42);
+
+      // Conductivity waves between sensor prongs
+      if (mode !== 'error') {
+        const pulseAlpha = 0.25 + (moisture / 100) * 0.65;
+        ctx.strokeStyle = `rgba(56, 189, 248, ${pulseAlpha})`;
+        ctx.lineWidth = 2;
+        for (let w = 0; w < 3; w++) {
+          const wy = sensY + 34 + w * 11 + Math.sin(wavePhase + w) * 2;
+          ctx.beginPath();
+          ctx.moveTo(sensX + 11, wy);
+          ctx.lineTo(sensX + 23, wy);
+          ctx.stroke();
+        }
+      }
+
+      ctx.fillStyle = '#93C5FD';
+      ctx.font = '600 11px "Be Vietnam Pro"';
+      ctx.fillText('CẢM BIẾN', sensX - 10, sensY - 8);
+
+      // Feedback wire: Sensor -> Controller (with animated data dot)
+      const sStart = { x: sensX, y: sensY + 12 };
+      const sMid = { x: ctrlX + ctrlW + 30, y: sensY + 12 };
+      const sEnd = { x: ctrlX + ctrlW, y: ctrlY + 27 };
+
+      ctx.strokeStyle = mode === 'error' ? '#EF4444' : '#60A5FA';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.moveTo(sStart.x, sStart.y);
+      ctx.lineTo(sMid.x, sMid.y);
+      ctx.lineTo(sMid.x, sEnd.y);
+      ctx.lineTo(sEnd.x, sEnd.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving signal packet from Sensor -> Controller
+      if (mode !== 'error') {
+        const dotX = sStart.x + (sEnd.x - sStart.x) * signalProgress;
+        const dotY = signalProgress < 0.5 ? sStart.y : sEnd.y;
+        ctx.beginPath();
+        ctx.arc(dotX, dotY, 4, 0, Math.PI * 2);
+        ctx.fillStyle = '#38BDF8';
+        ctx.fill();
+      }
+
+      updateTelemetryUI();
+      requestAnimationFrame(animate);
+    }
+
+    animate();
+  </script>
+</body>
+</html>
